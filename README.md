@@ -2,7 +2,9 @@
 
 Play GTA IV's story together on separate PCs. One player hosts their save; the others join the host's world. **DyeCOOPIV** is an independently maintained fork by [dyeness](https://github.com/dyeness) of [DanOSG's GTA IV Co-op](https://github.com/DanOSG/iv-coop). It has its own builds and release schedule. Changes offered upstream are proposals, not official upstream updates.
 
-**[Download DPatch18](https://github.com/dyeness/DyeCOOPIV/releases/tag/dpatch18)** · [Russian patch notes](docs/dpatch18-ru.md) · [Upstream project and base installer](https://github.com/DanOSG/iv-coop/releases)
+**[Download DPatch18](https://github.com/dyeness/DyeCOOPIV/releases/tag/dpatch18)** · [Patch notes](docs/dpatch18.md) · [Upstream project and base installer](https://github.com/DanOSG/iv-coop/releases)
+
+**Install the [base mod with the original project's installer](https://github.com/DanOSG/iv-coop/releases) first. For now, DyeCOOPIV patches install on top of that installation; they are not standalone installers.**
 
 ## Install or update
 
