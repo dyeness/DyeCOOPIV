@@ -71,7 +71,7 @@ constexpr int kSlotMenuType = 1, kSlotMemory = 3, kSlotMemoryFlag = 4, kSlotWind
               kRowSlots = 31, kMaxRows = 6;
 constexpr int kG91Rows = 500, kG91Style = 40, kG91Speed = 492; // g_U91 byte offsets used by sub_10177
 constexpr std::int32_t kIdMultiplayer = 2000, kIdHost = 2001, kIdJoin = 2002, kIdLeave = 2003, kIdGoToHost = 2004,
-                         kIdInvade = 2006, kIdLogs = 2007;
+                         kIdInvade = 2006, kIdLogs = 2007, kIdMeal=2008;
 // Co-op Settings (session_settings): the submenu, one item per setting (2011 + index), Back.
 constexpr std::int32_t kIdSettings = 2010, kIdFirstSetting = 2011, kIdBack = 2029;
 // Character creator (sync/character): the submenu is one row per editable value (2100 + row), Save, Back.
@@ -291,7 +291,7 @@ void fix_main_menu(std::int32_t* st) {
                                 {kIdCharacter, "IVC_CHARACTER"}, {kIdSettings, "IVC_SETTINGS"}, {kIdLogs, "IVC_LOGS"}};
     static const Item kInvading[] = {{kIdLeave, "IVC_LEAVE"}, {kIdLogs, "IVC_LOGS"}};
     static const Item kHosting[] = {{kIdSettings, "IVC_SETTINGS"}, {kIdCharacter,"IVC_CHARACTER"}, {kIdLeave, "IVC_LEAVE"}, {kIdLogs, "IVC_LOGS"}};
-    static const Item kJoined[] = {{kIdGoToHost, "IVC_GOTOHOST"}, {kIdCharacter, "IVC_CHARACTER"},
+    static const Item kJoined[] = {{kIdGoToHost, "IVC_GOTOHOST"}, {kIdMeal,"IVC_MEAL"}, {kIdCharacter, "IVC_CHARACTER"},
                                  {kIdLeave, "IVC_LEAVE"}, {kIdLogs, "IVC_LOGS"}};
     std::span<const Item> items = g_role == Role::Joiner    ? std::span<const Item>(kJoined)
                                   : g_role == Role::Invader ? std::span<const Item>(kInvading)
@@ -354,6 +354,7 @@ bool install() {
   set_label("IVC_LEAVE", "Leave Co-op");
   set_label("IVC_GOTOHOST", "Go to Host");
   set_label("IVC_SETTINGS", "Co-op Settings");
+  set_label("IVC_MEAL","Buy burger ($5)");
   set_label("IVC_BACK", "Back");
   set_label("IVC_CHARACTER", "Character");
   set_label("IVC_SAVE", "Save");
@@ -427,6 +428,18 @@ void tick() {
       g_menu = Menu::Coop;
       switch_screen(kScreenMainMenu);
       break;
+    case kIdMeal: {
+      switch_screen(kScreenMainMenu); // consume the selection before changing game state
+      if(g_role!=Role::Joiner) break;
+      const auto player=n::GetPlayerId(),ped=n::GetPlayerChar(player);
+      if(!ped || !n::DoesCharExist(ped) || n::IsCharDead(ped)) break;
+      const auto hp=n::GetCharHealth(ped);int cash=0;n::invoke(0x1E203014,player,&cash);
+      if(hp<=100 || hp>=200){show_help("No meal needed right now.",false);break;}
+      if(cash<5){show_help("A burger costs $5.",false);break;}
+      n::SetCharHealth(ped,200);
+      if(n::GetCharHealth(ped)>hp){n::AddScore(player,-5);show_help("Burger purchased.",false);}
+      break;
+    }
     case kIdSettings:
       g_menu = Menu::Settings;
       switch_screen(kScreenMainMenu);

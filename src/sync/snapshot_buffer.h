@@ -39,6 +39,11 @@ class SnapshotBuffer {
       ++stats_.stale;
       return; // reordered or duplicate: older than what we already have
     }
+    // A respawn is a discontinuity, not a journey from the corpse to hospital.
+    // Drop old poses only AFTER ordering was checked, retaining clock estimates.
+    if constexpr (requires { S::kDead; s.flags; }) {
+      if (!buf_.empty() && (buf_.back().flags & S::kDead) && !(s.flags & S::kDead)) buf_.clear();
+    }
     buf_.push_back(s);
     while (buf_.size() > 64) buf_.pop_front();
 

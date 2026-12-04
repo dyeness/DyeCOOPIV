@@ -632,6 +632,16 @@ void Puppet::apply_settings(bool targetable, bool blip_visible, bool damageable)
     if (is_player_ped_) n::invoke(0x61822A3C, ped_, targetable ? 30 : 0); // SET_CHAR_RELATIONSHIP_GROUP
     targetable_ = targetable;
   }
+  const auto now=GetTickCount();
+  if (!adopted_ && now-blip_check_>=500) {
+    blip_check_=now;
+    if(blip_ && (!n::DoesBlipExist(blip_) || n::GetBlipInfoIdPedIndex(blip_)!=ped_)) blip_=0;
+    if(!blip_ && blip_visible && n::DoesCharExist(ped_)) {
+      blip_=n::AddBlipForChar(ped_);
+      if(blip_) {n::ChangeBlipColour(blip_,downed_marker_?1:kPartnerBlipColour);n::invoke(0x4DFE09D6,blip_,downed_marker_);n::invoke(0x2ED90276,blip_,false);}
+    }
+    if(blip_ && n::GetBlipInfoIdDisplay(blip_)!=(blip_visible?2u:0u)) n::ChangeBlipDisplay(blip_,blip_visible?2:0);
+  }
   if (blip_ && blip_visible != blip_visible_) {
     n::ChangeBlipDisplay(blip_, blip_visible ? 2 : 0);
     blip_visible_ = blip_visible;

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(iv-coop VERSION 0.9.1 LANGUAGES C CXX)
-set(IVCOOP_VERSION_SUFFIX " + DPatch 18" CACHE STRING "Optional label for diagnostic/test builds")
+set(IVCOOP_VERSION_SUFFIX " + DPatch 19.1" CACHE STRING "Optional label for diagnostic/test builds")
 add_compile_definitions(IVCOOP_VERSION="${PROJECT_VERSION}${IVCOOP_VERSION_SUFFIX}")
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)

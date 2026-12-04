@@ -104,6 +104,11 @@ int main() {
     CHECK(std::fabs(predicted.x-0.6f)<0.0001f && std::fabs(predicted.vx-3)<0.0001f);
     auto held=PlayerState::extrapolate(a,b,0.25f,true);
     CHECK(std::fabs(held.x-1.05f)<0.0001f && !held.vx && !held.vy && !held.vz);
+    { SnapshotBuffer<PlayerState> life;PlayerState corpse{},hospital{};
+      corpse.seq=12;corpse.time_ms=1000;corpse.flags=PlayerState::kDead|PlayerState::kRagdoll;
+      hospital.seq=13;hospital.time_ms=1050;hospital.x=500;life.push(corpse,1000);life.push(hospital,1050);
+      life.push(corpse,1060);const auto alive=life.sample(1060);
+      CHECK(life.buffered()==1 && alive && alive->x==500 && !(alive->flags&(PlayerState::kDead|PlayerState::kRagdoll))); }
     SnapshotBuffer<PlayerState> players;players.delay_ms=0;players.max_extrapolate_ms=50;
     players.push(a,1000);players.push(b,1100);CHECK(players.buffered()==2);
     auto moving=players.sample(1120),stale=players.sample(1200);
@@ -258,7 +263,7 @@ int main() {
   for (unsigned ms=800; ms<5000; ms+=10) if (blocked_retry_allowed(ms/1000.0f)) ++probes;
   CHECK(probes>0 && probes<150); // bounded retries, neither permanent zero force nor continuous pushing
 
-  static_assert(streaming::police_slots==8 && streaming::max_peds==32);
+  static_assert(streaming::police_slots==8 && streaming::max_peds==48 && streaming::walker_slots==24);
   CHECK(streaming::traffic_candidate(true,true) && !streaming::traffic_candidate(true,false) && !streaming::traffic_candidate(false,true));
   CHECK(streaming::interested(320,true,false));
   CHECK(!streaming::interested(321,true,false));
@@ -364,5 +369,5 @@ int main() {
   const auto radar=police::decode(police::encode({3,1,1,123,0,0})); CHECK(radar && radar->report==3);
   CHECK(!police::decode(police::encode({3,1,2,124,0,0})));
   CHECK(!police::decode(police::encode({4,1,1,125,0,0})));
-  std::puts("DPatch18 delayed vehicle hit epoch, streaming distance and inherited multiplayer contracts passed");
+  std::puts("DPatch19 population limits, respawn timeline and inherited multiplayer contracts passed");
 }

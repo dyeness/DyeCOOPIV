@@ -10,7 +10,7 @@ namespace ivc::sync::streaming {
 inline constexpr float vehicle_enter_m = 320.0f, vehicle_leave_m = 400.0f;
 inline constexpr float ped_enter_m = 50.0f, ped_leave_m = 75.0f;
 inline constexpr float near_m = 40.0f, mid_m = 80.0f;
-inline constexpr std::uint32_t police_slots=8, max_peds=32;
+inline constexpr std::uint32_t police_slots=8, max_peds=48, walker_slots=24;
 // A driver stopped at a light is still traffic. Unoccupied parked cars use
 // explicit interaction registration instead of permanent ambient replication.
 inline bool traffic_candidate(bool road,bool live_driver) {return road && live_driver;}

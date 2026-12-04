@@ -33,7 +33,7 @@ namespace ivc::net {
 // 16 (DPatch 14): task/stance ordering and idempotent native visual/physics application.
 // 17 (DPatch 15): sparse ambient police only, local ordinary population, bounded native application.
 // 18 (DPatch 16): unified checked DRIVER-based police classifier; reject crash-prone DP15 hosts.
-inline constexpr std::uint16_t kProtocolVersion = 20; // DPatch18 session traffic budget and damage handoff ceilings
+inline constexpr std::uint16_t kProtocolVersion = 21; // DPatch19 expanded population, host pursuit and transport eligibility
 
 // Message types >= kFirstGameMsg are "game messages": [type][sender id][payload]. The
 // session layer doesn't interpret them; the host stamps the sender id and relays them to

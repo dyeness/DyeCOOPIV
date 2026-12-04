@@ -95,6 +95,7 @@ class Puppet {
   std::uint32_t model_ = 0;
   natives::Ped ped_ = 0;
   natives::Blip blip_ = 0;
+  std::uint32_t blip_check_=0;
   const char* phase_ = "idle";
 
   // Animated-mode state.

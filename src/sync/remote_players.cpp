@@ -788,7 +788,7 @@ void configure(const Settings& s) {
   g_entities.send_hz = g_cfg.send_hz;
   g_entities.realtime_send_hz = g_cfg.realtime_hz;
   g_entities.realtime_interp_ms = g_cfg.realtime_interp_ms;
-  log::info("Shared traffic: players/police {} Hz, buffer {} ms; host budget 20..64 cars including 8 police, 32 crew/cops/walkers; interest 320/50m, factories <=4/tick",g_cfg.realtime_hz,g_cfg.realtime_interp_ms);
+  log::info("Shared traffic: players/police {} Hz, buffer {} ms; host budget 20..64 cars including 8 police, 48 crew/cops/walkers (up to 24 ordinary walkers); interest 320/50m, factories <=4/tick",g_cfg.realtime_hz,g_cfg.realtime_interp_ms);
   g_entities.vehicle_physics_follow = s.physics_follow;
   g_entities.vehicle_force_type = s.vehicle_force_type;
   g_entities.vehicle_driver = [](std::uint32_t id) { return g_boarding.driver(id); };

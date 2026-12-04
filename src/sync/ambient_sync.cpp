@@ -109,8 +109,9 @@ bool selected_car(n::Vehicle car,bool& police) {
   if (!car || !n::DoesVehicleExist(car)) return false;
   const auto model=n::GetCarModel(car);
   PoliceVehicleNativeApi api;
-  if (!api.road_model(model)) return false;
-  police=police_road_vehicle(car,model);
+  const bool road=api.road_model(model);
+  if (!road && !n::invoke<bool>(0x43CC0913 /* IS_THIS_MODEL_A_BOAT */,model) && !n::invoke<bool>(0x62EA75E0 /* IS_THIS_MODEL_A_HELI */,model)) return false;
+  police=road && police_road_vehicle(car,model);
   if (police) return streaming::select_car(true,n::IsCarSirenOn(car),n::GetCarSpeed(car));
   const auto driver=api.driver(car);
   return streaming::traffic_candidate(true,driver && api.ped_exists(driver) && !n::IsCharDead(driver));
@@ -167,7 +168,7 @@ void commit_ped_discovery(Ctx& c,std::uint8_t my_id,net::Session& net) {
     if (seated && !linked) return false;
     if (count_of(EntityType::Ped)>=kMaxPeds) return false; // LIVE backpressure, not deletion
     const bool cop=police_ped(p.handle),walker=!seated && !cop;
-    if(walker && std::count_if(g_tracked.begin(),g_tracked.end(),[](const auto& t){return t.second.pedestrian;})>=8) return true;
+    if(walker && std::count_if(g_tracked.begin(),g_tracked.end(),[](const auto& t){return t.second.pedestrian;})>=streaming::walker_slots) return true;
     if (const auto id=c.ents.host_register(p.handle,EntityType::Ped,p.model,net,false,true)) {
       g_tracked[*id]={EntityType::Ped,p.handle,cop,walker}; ++g_committed;return true;
     }
@@ -310,6 +311,57 @@ void observe_parked(Ctx& c,std::uint32_t now,std::uint8_t my_id,bool hosting,net
   }
 }
 
+// Only cops created by this dispatcher are released here. No blanket task or
+// cleanup on native/mission cops. Remote wanted is independent of host stars.
+struct Responder {n::Ped ped=0,target=0;std::uint32_t id=0,next=0;};
+std::map<std::uint8_t,Responder> responders;
+std::uint32_t dispatch_at=0;
+void dispatch(Ctx& c,std::uint32_t now,std::uint8_t me,net::Session& net) {
+  if(now-dispatch_at<2000)return;
+  dispatch_at=now;
+  for(auto it=responders.begin();it!=responders.end();) {
+    auto& r=it->second;
+    if(!police::wanted_for(it->first) || std::none_of(c.players.begin(),c.players.end(),[&](const auto& p){return p.id==it->first;})) {
+      if(r.id && c.ents.handle_for_id(r.id)==r.ped && n::DoesCharExist(r.ped)) {
+        c.ents.host_release(r.id,net);n::ClearCharTasks(r.ped);n::invoke(0x0B774604,&r.ped);
+      }
+      g_tracked.erase(r.id);it=responders.erase(it);
+    } else ++it;
+  }
+  for(const auto& p:c.players) {
+    if(p.id==me || !police::wanted_for(p.id) || !c.ents.player_ped)continue;
+    const auto target=c.ents.player_ped(p.id);
+    if(!target || !n::DoesCharExist(target) || n::IsCharDead(target))continue;
+    auto& r=responders[p.id];
+    if(r.id && c.ents.handle_for_id(r.id)==r.ped && n::DoesCharExist(r.ped) && !n::IsCharDead(r.ped)) {
+      if(r.target!=target || static_cast<std::int32_t>(now-r.next)>=0) {
+        r.target=target;r.next=now+12000;n::invoke(0x1F157FD3 /* TASK_COMBAT */,r.ped,target);
+      }
+      continue;
+    }
+    if(r.ped && n::DoesCharExist(r.ped)) n::invoke(0x0B774604,&r.ped);
+    r.id=0;r.ped=0;
+    if(static_cast<std::int32_t>(now-r.next)<0 || count_of(EntityType::Ped)>=kMaxPeds)continue;
+    const auto free=population::free_slots(population::Kind::Ped);
+    if(!free || *free<=streaming::pool_reserve)continue;
+    const auto model=n::GetHashKey("M_Y_COP");n::RequestModel(model);
+    if(!n::HasModelLoaded(model))continue;
+    n::Vector3 at{}; n::invoke(0x12ED0BC9,p.pos.x+30,p.pos.y+12,p.pos.z);
+    const bool safe=n::invoke<bool>(0x5D877285,p.pos.x+30,p.pos.y+12,p.pos.z,true,&at.x,&at.y,&at.z);
+    if(!safe || !(dist(at,p.pos)>=15 && dist(at,p.pos)<=60)){n::MarkModelAsNoLongerNeeded(model);continue;}
+    auto ped=n::CreateChar(6,model,at);n::MarkModelAsNoLongerNeeded(model);
+    if(!ped || !n::DoesCharExist(ped))continue;
+    auto id=c.ents.host_register(ped,EntityType::Ped,model,net,false,true);
+    if(!id){n::DeleteChar(ped);continue;}
+    g_tracked[*id]={EntityType::Ped,ped,true,false};r={ped,target,*id,now+12000};
+    n::GiveWeaponToChar(ped,7,90);n::invoke(0x1F157FD3,ped,target);
+    log::info("Remote pursuit: host dispatched officer {} for player #{} wanted {}",*id,p.id,police::wanted_for(p.id));
+  }
+}
+void release_dispatch() {
+  for(auto& [id,r]:responders) if(r.ped && n::DoesCharExist(r.ped)) n::invoke(0x0B774604,&r.ped);
+  responders.clear();dispatch_at=0;
+}
 } // namespace
 
 std::size_t shared_count() { return g_tracked.size(); }
@@ -317,7 +369,7 @@ std::size_t shared_count() { return g_tracked.size(); }
 void tick(std::uint32_t now_ms, bool in_session, bool hosting, bool enabled, std::uint8_t my_id,
           const std::vector<PlayerPos>& players, EntitySync& ents, net::Session& net) {
   if (!in_session) { // EntitySync::clear() has dealt with the entities
-    random_source(false);g_parked_poll=0;g_parked_cursor=0;
+    release_dispatch();random_source(false);g_parked_poll=0;g_parked_cursor=0;
     g_tracked.clear();
     g_ped_discovery.clear(); g_host_frame=0;
     g_discovered=g_committed=g_vanished=g_model_changed=g_ineligible=g_outside=0;g_discovery_report=0;
@@ -332,6 +384,7 @@ void tick(std::uint32_t now_ms, bool in_session, bool hosting, bool enabled, std
     ++g_host_frame;
     police::tick(true, true, enabled, true, net);
     if (!enabled) {
+      release_dispatch();
       g_ped_discovery.clear();
       if (!g_tracked.empty()) release_all(c, net);
       g_had_partner = g_reconnect_grace = false;
@@ -348,6 +401,7 @@ void tick(std::uint32_t now_ms, bool in_session, bool hosting, bool enabled, std
     // A native pool slot observed in frame N is only a candidate. If the exact
     // reference is gone in N+1, cancel locally: NO network ID/Create/Delete,
     // NO replica factory, NO HP buffer on an already-transient source.
+    dispatch(c,now_ms,my_id,net);
     if (partner_present) observe_parked(c,now_ms,my_id,true,net);
     if (partner_present) commit_ped_discovery(c,my_id,net);
     else g_ped_discovery.clear();
